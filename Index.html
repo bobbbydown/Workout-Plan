@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rebuild &amp; Recompose — Phase 1</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;600&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#080d18;--bg1:#0c1220;--bg2:#101827;--bg3:#141e2e;
+  --border:#1a2540;--border2:#1e2d44;
+  --text:#e2e8f0;--text2:#94a3b8;--text3:#64748b;--text4:#475569;
+  --green:#4ade80;--blue:#60a5fa;--pink:#f472b6;--orange:#fb923c;--red:#f87171;
+}
+body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;-webkit-text-size-adjust:100%}
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:var(--bg1)}::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+
+/* HEADER */
+.hdr{background:linear-gradient(135deg,#0d1628,#0a1020,#070c18);border-bottom:1px solid var(--border);padding:36px 32px 28px}
+.hdr h1{font-family:'Playfair Display',serif;font-size:36px;color:#f8fafc;margin-bottom:6px}
+.hdr p{color:var(--text3);font-size:14px;margin-bottom:20px}
+.phase-pill{display:inline-flex;align-items:center;gap:7px;font-family:'DM Mono',monospace;font-size:11px;color:var(--green);letter-spacing:.12em;text-transform:uppercase;margin-bottom:10px}
+.pdot{width:6px;height:6px;border-radius:50%;background:var(--green)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{background:var(--bg2);border:1px solid var(--border2);border-radius:6px;padding:6px 12px;font-size:12px;color:var(--text2);font-family:'DM Mono',monospace}
+
+/* TABS */
+.tabs{display:flex;background:var(--bg1);border-bottom:1px solid var(--border);overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tab{padding:14px 20px;font-size:13px;font-family:'DM Mono',monospace;color:var(--text4);cursor:pointer;white-space:nowrap;border-bottom:2px solid transparent;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;transition:color .15s}
+.tab.on{color:var(--green);border-bottom-color:var(--green)}
+.tab:hover{color:var(--text2)}
+
+/* PANELS */
+.panel{display:none;padding:28px 32px 60px}
+.panel.on{display:block}
+
+/* SECTION */
+.sec{margin-bottom:36px}
+.sec-hdr{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.sec-bar{width:3px;height:20px;border-radius:2px;flex-shrink:0}
+.sec-ttl{font-family:'DM Mono',monospace;font-size:11px;color:var(--text2);letter-spacing:.1em;text-transform:uppercase;font-weight:600}
+
+/* DAY GRID */
+.daygrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:20px}
+.daybtn{background:var(--bg2);border:1px solid var(--border2);border-radius:10px;padding:13px 8px;cursor:pointer;text-align:center;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;transition:all .2s}
+.daybtn.on{background:rgba(74,222,128,.07);border-color:var(--green)}
+.dbnum{font-family:'DM Mono',monospace;font-size:10px;color:var(--text4);margin-bottom:3px}
+.dbname{font-size:13px;font-weight:600;color:var(--text2)}
+.daybtn.on .dbname{color:var(--green)}
+
+/* DAY CARD */
+.daycard{display:none;border-radius:12px;padding:20px;margin-bottom:24px;border:1px solid}
+.daycard.on{display:block}
+.dchdr{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px}
+.dchdr h2{font-size:20px;font-weight:700;margin-bottom:6px}
+.badge{display:inline-flex;border-radius:4px;padding:3px 10px;font-family:'DM Mono',monospace;font-size:11px;font-weight:600;letter-spacing:.04em}
+.dnum{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'DM Mono',monospace;font-size:13px;font-weight:700;flex-shrink:0}
+.exlist{background:var(--bg1);border-radius:8px;padding:2px 14px}
+
+/* EXERCISE ROW — tap target must be big */
+.exrow{display:grid;grid-template-columns:24px 1fr auto;gap:12px;align-items:start;padding:13px 0;border-bottom:1px solid var(--border);cursor:pointer;-webkit-tap-highlight-color:rgba(255,255,255,.05);user-select:none;-webkit-user-select:none;transition:background .1s}
+.exrow:last-child{border-bottom:none}
+.exrow:active{background:rgba(255,255,255,.04)}
+.exn{font-family:'DM Mono',monospace;font-size:11px;color:var(--text4);padding-top:2px}
+.exname{font-weight:600;font-size:14px;color:var(--text);margin-bottom:3px}
+.excue{font-size:12px;color:var(--text3);line-height:1.4}
+.exmeta{text-align:right;flex-shrink:0}
+.exsets{font-family:'DM Mono',monospace;font-size:12px;color:var(--text2)}
+.exload{font-size:11px;color:var(--text4);margin-top:2px}
+
+/* MOBILITY ROW */
+.mobrow{display:grid;grid-template-columns:1fr auto;gap:12px;padding:12px 0;border-bottom:1px solid var(--border);cursor:pointer;-webkit-tap-highlight-color:rgba(255,255,255,.05);user-select:none;-webkit-user-select:none;transition:background .1s}
+.mobrow:last-child{border-bottom:none}
+.mobrow:active{background:rgba(255,255,255,.04)}
+.mobname{font-weight:600;font-size:13px;color:var(--text);margin-bottom:3px}
+.mobcue{font-size:12px;color:var(--text3);line-height:1.4}
+.mobtime{font-family:'DM Mono',monospace;font-size:12px;color:var(--text2);text-align:right;white-space:nowrap}
+.mobtool{font-size:11px;color:var(--text4);text-align:right;margin-top:2px}
+
+/* DAY NOTE */
+.dnote{margin-top:12px;padding:10px 14px;border-radius:8px;font-size:12px}
+
+/* SCHEDULE */
+.sched{background:var(--bg2);border:1px solid var(--border2);border-radius:10px;overflow:hidden}
+.schedrow{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--border)}
+.schedrow:last-child{border-bottom:none}
+.schedbar{width:3px;height:16px;border-radius:2px;flex-shrink:0}
+.schedday{width:90px;font-family:'DM Mono',monospace;font-size:12px;color:var(--text4)}
+
+/* ALERT */
+.alert{border-radius:10px;padding:6px 16px;margin-bottom:24px;border:1px solid}
+.alert p{font-size:13px;line-height:1.7;margin:10px 0}
+
+/* AREA CARD */
+.acard{background:var(--bg2);border:1px solid var(--border2);border-radius:10px;padding:14px 16px;margin-bottom:10px}
+.atitle{font-size:14px;font-weight:700;color:var(--blue);margin-bottom:5px}
+.awhy{font-size:12px;color:var(--text3);line-height:1.6;margin-bottom:7px}
+.atools{font-size:11px;color:var(--text4);font-family:'DM Mono',monospace}
+
+/* NUTRITION */
+.ncard{background:var(--bg2);border:1px solid var(--border2);border-radius:10px;padding:14px 16px;margin-bottom:10px}
+.nlabel{font-family:'DM Mono',monospace;font-size:10px;color:var(--text4);margin-bottom:4px;letter-spacing:.06em}
+.nval{font-size:17px;font-weight:700;margin-bottom:5px}
+.nnote{font-size:12px;color:var(--text3);line-height:1.5}
+.ctable{background:var(--bg2);border:1px solid var(--border2);border-radius:10px;overflow:hidden}
+.mealrow{display:grid;grid-template-columns:80px 1fr auto;gap:12px;padding:11px 16px;border-bottom:1px solid var(--border);align-items:start}
+.mealrow:last-child{border-bottom:none}
+.mtime{font-family:'DM Mono',monospace;font-size:10px;color:var(--green);margin-bottom:2px}
+.mname{font-size:11px;color:var(--text3)}
+.mfood{font-size:13px;color:var(--text2);line-height:1.5}
+.mkcal{font-family:'DM Mono',monospace;font-size:11px;color:var(--text4);white-space:nowrap}
+.mtotal{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:var(--bg3);border-top:1px solid var(--border)}
+
+/* GUIDELINES */
+.rflag{display:flex;gap:10px;align-items:flex-start;background:var(--bg2);border:1px solid rgba(248,113,113,.3);border-radius:8px;padding:12px 14px;margin-bottom:8px}
+.rficon{color:var(--red);flex-shrink:0;margin-top:1px}
+.rftext{font-size:13px;color:#fca5a5;line-height:1.5}
+.prow{display:flex;gap:14px;background:var(--bg2);border:1px solid var(--border2);border-radius:8px;padding:12px 14px;margin-bottom:8px}
+.pweek{font-family:'DM Mono',monospace;font-size:11px;color:var(--blue);flex-shrink:0;padding-top:1px;min-width:90px}
+.pdetail{font-size:13px;color:var(--text2);line-height:1.5}
+
+/* MODAL — critical: no pointer-events trick, use visibility instead */
+.overlay{
+  position:fixed;top:0;left:0;right:0;bottom:0;
+  background:rgba(0,0,0,.85);
+  z-index:9999;
+  display:flex;align-items:center;justify-content:center;padding:16px;
+  visibility:hidden;opacity:0;
+  transition:opacity .2s,visibility .2s;
+  -webkit-overflow-scrolling:touch;
+}
+.overlay.on{visibility:visible;opacity:1}
+.modal{
+  background:var(--bg2);border:1px solid var(--border2);border-radius:16px;
+  width:100%;max-width:500px;max-height:88vh;overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
+  transform:translateY(12px);transition:transform .2s;
+  box-shadow:0 24px 60px rgba(0,0,0,.6);
+}
+.overlay.on .modal{transform:translateY(0)}
+.mhdr{padding:20px 20px 0;display:flex;justify-content:space-between;align-items:flex-start}
+.mtitle{font-family:'Playfair Display',serif;font-size:20px;color:var(--text);margin-bottom:5px;line-height:1.2}
+.mmeta{font-family:'DM Mono',monospace;font-size:12px;color:var(--blue)}
+.mclose{background:var(--bg3);border:none;color:var(--text2);border-radius:8px;width:36px;height:36px;cursor:pointer;font-size:20px;display:flex;align-items:center;justify-content:center;flex-shrink:0;-webkit-tap-highlight-color:transparent}
+.mclose:active{background:var(--border2)}
+.mytbtn{display:flex;align-items:center;justify-content:center;gap:8px;margin:16px 20px 0;padding:11px;background:#ef4444;color:#fff;border-radius:8px;text-decoration:none;font-size:13px;font-weight:600;-webkit-tap-highlight-color:transparent}
+.mytbtn:active{background:#dc2626}
+.mmuscles{margin:14px 20px 0}
+.msub{font-family:'DM Mono',monospace;font-size:10px;color:var(--text4);letter-spacing:.08em;margin-bottom:7px}
+.mchips{display:flex;flex-wrap:wrap;gap:5px}
+.mchip{background:var(--bg3);color:var(--text2);border-radius:4px;padding:3px 8px;font-size:11px;font-family:'DM Mono',monospace}
+.mhow{margin:12px 20px 0;background:var(--bg1);border-radius:8px;border:1px solid var(--border);padding:13px 14px}
+.mhow p{font-size:13px;color:var(--text2);line-height:1.7}
+.maitable{margin:10px 20px 20px;background:#0c1628;border:1px solid rgba(96,165,250,.2);border-radius:8px;padding:13px 14px}
+.maitable .msub{color:var(--blue)}
+.aitext{font-size:13px;color:#93c5fd;line-height:1.7}
+
+/* RESPONSIVE */
+@media(max-width:640px){
+  .hdr{padding:24px 16px 20px}
+  .hdr h1{font-size:26px}
+  .panel{padding:20px 16px 60px}
+  .daygrid{grid-template-columns:repeat(2,1fr)}
+  .mealrow{grid-template-columns:70px 1fr auto}
+}
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <div class="phase-pill"><div class="pdot"></div>Phase 1 · Weeks 1–6</div>
+  <h1>Rebuild &amp; Recompose</h1>
+  <p>Mobility-first strength plan · 4 days/week · 30–45 min · Tap any exercise for details</p>
+  <div class="chips">
+    <div class="chip">Age: 40</div>
+    <div class="chip">Height: 6'0"</div>
+    <div class="chip">Now: 148 lbs</div>
+    <div class="chip">Goal: 170–175 lbs</div>
+  </div>
+</div>
+
+<!-- TABS -->
+<div class="tabs">
+  <div class="tab on" data-tab="program">Training Days</div>
+  <div class="tab" data-tab="mobility">Mobility &amp; Recovery</div>
+  <div class="tab" data-tab="nutrition">Nutrition</div>
+  <div class="tab" data-tab="guidelines">Guidelines</div>
+</div>
+
+<!-- ═══ PROGRAM ═══ -->
+<div class="panel on" id="panel-program">
+  <div class="daygrid">
+    <div class="daybtn on" data-day="0"><div class="dbnum">Day 1</div><div class="dbname">Monday</div></div>
+    <div class="daybtn" data-day="1"><div class="dbnum">Day 2</div><div class="dbname">Tuesday</div></div>
+    <div class="daybtn" data-day="2"><div class="dbnum">Day 3</div><div class="dbname">Thursday</div></div>
+    <div class="daybtn" data-day="3"><div class="dbnum">Day 4</div><div class="dbname">Saturday</div></div>
+  </div>
+
+  <!-- Day 0 -->
+  <div class="daycard on" data-daycard="0" style="background:rgba(74,222,128,.04);border-color:rgba(74,222,128,.25)">
+    <div class="dchdr"><div><h2>Lower Body + Hip Complex</h2><span class="badge" style="background:rgba(74,222,128,.12);color:#4ade80;border:1px solid rgba(74,222,128,.3)">Strength + Mobility</span></div><div class="dnum" style="background:rgba(74,222,128,.12);color:#4ade80">1</div></div>
+    <div class="exlist">
+      <div class="exrow" data-ex="Goblet Squat" data-meta="3 sets × 10–12  ·  Light → moderate DB">
+        <div class="exn">01</div><div><div class="exname">Goblet Squat</div><div class="excue">Heels elevated slightly if hips too tight. Drives quad, glute, psoas lengthening.</div></div>
+        <div class="exmeta"><div class="exsets">3×10–12</div><div class="exload">Light→mod DB</div></div>
+      </div>
+      <div class="exrow" data-ex="Romanian Deadlift" data-meta="3 sets × 10  ·  Moderate DBs">
+        <div class="exn">02</div><div><div class="exname">Romanian Deadlift</div><div class="excue">Hip hinge, soft knee. Hamstring stretch at bottom. Builds posterior chain.</div></div>
+        <div class="exmeta"><div class="exsets">3×10</div><div class="exload">Moderate DBs</div></div>
+      </div>
+      <div class="exrow" data-ex="TRX Split Squat" data-meta="3 sets × 8 each  ·  Bodyweight">
+        <div class="exn">03</div><div><div class="exname">TRX Split Squat</div><div class="excue">Front knee tracks toe. Back hip drops. Psoas stretch on trailing leg.</div></div>
+        <div class="exmeta"><div class="exsets">3×8 each</div><div class="exload">Bodyweight</div></div>
+      </div>
+      <div class="exrow" data-ex="Glute Bridge" data-meta="3 sets × 12 + 2s hold  ·  Bodyweight">
+        <div class="exn">04</div><div><div class="exname">Glute Bridge</div><div class="excue">Activates glutes without spinal load. Safe for sciatic.</div></div>
+        <div class="exmeta"><div class="exsets">3×12+hold</div><div class="exload">Bodyweight</div></div>
+      </div>
+      <div class="exrow" data-ex="Lateral Band Walk" data-meta="2 sets × 12 each way  ·  TRX band">
+        <div class="exn">05</div><div><div class="exname">Lateral Band Walk</div><div class="excue">Hip abductor activation. Reduces sciatic compensation patterns.</div></div>
+        <div class="exmeta"><div class="exsets">2×12 each</div><div class="exload">TRX band</div></div>
+      </div>
+    </div>
+    <div class="dnote" style="background:rgba(74,222,128,.06);border:1px solid rgba(74,222,128,.2)"><strong style="color:#4ade80">REMEMBER — </strong>Start with Mobility Primer (10 min). End with Recovery Protocol (5 min).</div>
+  </div>
+
+  <!-- Day 1 -->
+  <div class="daycard" data-daycard="1" style="background:rgba(96,165,250,.04);border-color:rgba(96,165,250,.25)">
+    <div class="dchdr"><div><h2>Upper Body Push (Shoulder-Safe)</h2><span class="badge" style="background:rgba(96,165,250,.12);color:#60a5fa;border:1px solid rgba(96,165,250,.3)">Strength + Stability</span></div><div class="dnum" style="background:rgba(96,165,250,.12);color:#60a5fa">2</div></div>
+    <div class="exlist">
+      <div class="exrow" data-ex="Incline Dumbbell Press" data-meta="3 sets × 10–12  ·  Light → moderate DBs">
+        <div class="exn">01</div><div><div class="exname">Incline Dumbbell Press</div><div class="excue">Safer shoulder angle. Chest + anterior delt without impingement.</div></div>
+        <div class="exmeta"><div class="exsets">3×10–12</div><div class="exload">Light→mod DBs</div></div>
+      </div>
+      <div class="exrow" data-ex="Seated DB Overhead Press" data-meta="3 sets × 8–10  ·  Light DBs">
+        <div class="exn">02</div><div><div class="exname">Seated DB Overhead Press</div><div class="excue">Neutral grip. Only go to ear level — protect right shoulder.</div></div>
+        <div class="exmeta"><div class="exsets">3×8–10</div><div class="exload">Light DBs</div></div>
+      </div>
+      <div class="exrow" data-ex="TRX Push-Up" data-meta="3 sets × 8–10  ·  Bodyweight">
+        <div class="exn">03</div><div><div class="exname">TRX Push-Up</div><div class="excue">Instability activates rotator cuff stabilizers. Scapulae protract at top.</div></div>
+        <div class="exmeta"><div class="exsets">3×8–10</div><div class="exload">Bodyweight</div></div>
+      </div>
+      <div class="exrow" data-ex="DB Lateral Raise" data-meta="3 sets × 12  ·  Very light">
+        <div class="exn">04</div><div><div class="exname">DB Lateral Raise</div><div class="excue">Stop at shoulder height. Thumb up. Isolates medial delt safely.</div></div>
+        <div class="exmeta"><div class="exsets">3×12</div><div class="exload">Very light</div></div>
+      </div>
+      <div class="exrow" data-ex="Band Pull-Apart" data-meta="3 sets × 15  ·  Light tension">
+        <div class="exn">05</div><div><div class="exname">Band Pull-Apart</div><div class="excue">Critical for shoulder health. Posterior delt + rhomboids.</div></div>
+        <div class="exmeta"><div class="exsets">3×15</div><div class="exload">Light tension</div></div>
+      </div>
+    </div>
+    <div class="dnote" style="background:rgba(96,165,250,.06);border:1px solid rgba(96,165,250,.2)"><strong style="color:#60a5fa">REMEMBER — </strong>Start with Mobility Primer (10 min). End with Recovery Protocol (5 min).</div>
+  </div>
+
+  <!-- Day 2 -->
+  <div class="daycard" data-daycard="2" style="background:rgba(244,114,182,.04);border-color:rgba(244,114,182,.25)">
+    <div class="dchdr"><div><h2>Upper Body Pull + Neck/Scapular Health</h2><span class="badge" style="background:rgba(244,114,182,.12);color:#f472b6;border:1px solid rgba(244,114,182,.3)">Strength + Posture</span></div><div class="dnum" style="background:rgba(244,114,182,.12);color:#f472b6">3</div></div>
+    <div class="exlist">
+      <div class="exrow" data-ex="TRX Row" data-meta="3 sets × 10–12  ·  Bodyweight angle">
+        <div class="exn">01</div><div><div class="exname">TRX Row</div><div class="excue">Retract scapula at top. Don't shrug. Key for neck decompression.</div></div>
+        <div class="exmeta"><div class="exsets">3×10–12</div><div class="exload">BW angle</div></div>
+      </div>
+      <div class="exrow" data-ex="Assisted Pull-Up" data-meta="3 sets × 5–8  ·  Assisted bodyweight">
+        <div class="exn">02</div><div><div class="exname">Assisted Pull-Up</div><div class="excue">Full hang to chin over bar. Decompress between reps. Lats = spinal stability.</div></div>
+        <div class="exmeta"><div class="exsets">3×5–8</div><div class="exload">Assisted BW</div></div>
+      </div>
+      <div class="exrow" data-ex="DB Single-Arm Row" data-meta="3 sets × 10 each  ·  Moderate DB">
+        <div class="exn">03</div><div><div class="exname">DB Single-Arm Row</div><div class="excue">Elbow drives back, not out. Lats + mid-trap. Safe for right shoulder.</div></div>
+        <div class="exmeta"><div class="exsets">3×10 each</div><div class="exload">Moderate DB</div></div>
+      </div>
+      <div class="exrow" data-ex="TRX External Rotation" data-meta="3 sets × 12  ·  Light tension">
+        <div class="exn">04</div><div><div class="exname">TRX External Rotation</div><div class="excue">Rotate forearms up. Rebuilds rotator cuff. Critical for your shoulder.</div></div>
+        <div class="exmeta"><div class="exsets">3×12</div><div class="exload">Light tension</div></div>
+      </div>
+      <div class="exrow" data-ex="Dead Bug" data-meta="3 sets × 6 each side  ·  Bodyweight">
+        <div class="exn">05</div><div><div class="exname">Dead Bug</div><div class="excue">Core anti-extension. Protects lumbar, frees psoas. Move SLOW.</div></div>
+        <div class="exmeta"><div class="exsets">3×6 each</div><div class="exload">Bodyweight</div></div>
+      </div>
+    </div>
+    <div class="dnote" style="background:rgba(244,114,182,.06);border:1px solid rgba(244,114,182,.2)"><strong style="color:#f472b6">REMEMBER — </strong>Start with Mobility Primer (10 min). End with Recovery Protocol (5 min).</div>
+  </div>
+
+  <!-- Day 3 -->
+  <div class="daycard" data-daycard="3" style="background:rgba(251,146,60,.04);border-color:rgba(251,146,60,.25)">
+    <div class="dchdr"><div><h2>Full Body Integration + Loaded Carry</h2><span class="badge" style="background:rgba(251,146,60,.12);color:#fb923c;border:1px solid rgba(251,146,60,.3)">Functional Strength</span></div><div class="dnum" style="background:rgba(251,146,60,.12);color:#fb923c">4</div></div>
+    <div class="exlist">
+      <div class="exrow" data-ex="Farmer's Carry" data-meta="3 sets × 30 seconds  ·  Moderate DBs">
+        <div class="exn">01</div><div><div class="exname">Farmer's Carry</div><div class="excue">Shoulders packed, chin tucked. Full-body tension. Great for mass gain + posture.</div></div>
+        <div class="exmeta"><div class="exsets">3×30s</div><div class="exload">Moderate DBs</div></div>
+      </div>
+      <div class="exrow" data-ex="Sumo Dumbbell Deadlift" data-meta="3 sets × 10  ·  Moderate DBs">
+        <div class="exn">02</div><div><div class="exname">Sumo Dumbbell Deadlift</div><div class="excue">Wide stance takes pressure off sciatic. Hip-dominant. Big muscle group.</div></div>
+        <div class="exmeta"><div class="exsets">3×10</div><div class="exload">Moderate DBs</div></div>
+      </div>
+      <div class="exrow" data-ex="TRX Chest Press to Row" data-meta="3 sets × 8 each  ·  Bodyweight">
+        <div class="exn">03</div><div><div class="exname">TRX Chest Press to Row</div><div class="excue">Minimal rest between. Full push-pull in one movement pattern.</div></div>
+        <div class="exmeta"><div class="exsets">3×8 each</div><div class="exload">Bodyweight</div></div>
+      </div>
+      <div class="exrow" data-ex="Step-Up with DB Hold" data-meta="3 sets × 8 each leg  ·  Light DBs">
+        <div class="exn">04</div><div><div class="exname">Step-Up with DB Hold</div><div class="excue">Use bench. Single-leg glute + quad. No spinal load. Hip stabilizer work.</div></div>
+        <div class="exmeta"><div class="exsets">3×8 each</div><div class="exload">Light DBs</div></div>
+      </div>
+      <div class="exrow" data-ex="Forearm Plank" data-meta="3 sets × 20–30s  ·  Bodyweight">
+        <div class="exn">05</div><div><div class="exname">Forearm Plank</div><div class="excue">Posterior pelvic tilt. Don't let hips sag. Core without lumbar compression.</div></div>
+        <div class="exmeta"><div class="exsets">3×20–30s</div><div class="exload">Bodyweight</div></div>
+      </div>
+    </div>
+    <div class="dnote" style="background:rgba(251,146,60,.06);border:1px solid rgba(251,146,60,.2)"><strong style="color:#fb923c">REMEMBER — </strong>Start with Mobility Primer (10 min). End with Recovery Protocol (5 min).</div>
+  </div>
+
+  <!-- Schedule -->
+  <div class="sec">
+    <div class="sec-hdr"><div class="sec-bar" style="background:var(--green)"></div><div class="sec-ttl">Weekly Schedule</div></div>
+    <div class="sched">
+      <div class="schedrow"><div class="schedbar" style="background:#4ade80"></div><div class="schedday">Monday</div><span style="font-size:13px;color:var(--text)">Day 1 — Lower Body + Hips</span></div>
+      <div class="schedrow"><div class="schedbar" style="background:#60a5fa"></div><div class="schedday">Tuesday</div><span style="font-size:13px;color:var(--text)">Day 2 — Upper Push (Shoulder-Safe)</span></div>
+      <div class="schedrow"><div class="schedbar" style="background:var(--border2)"></div><div class="schedday">Wednesday</div><span style="font-size:13px;color:var(--text3)">REST — Light walk or stretching only</span></div>
+      <div class="schedrow"><div class="schedbar" style="background:#f472b6"></div><div class="schedday">Thursday</div><span style="font-size:13px;color:var(--text)">Day 3 — Upper Pull + Posture</span></div>
+      <div class="schedrow"><div class="schedbar" style="background:var(--border2)"></div><div class="schedday">Friday</div><span style="font-size:13px;color:var(--text3)">REST — Foam roll, Theragun, breathwork</span></div>
+      <div class="schedrow"><div class="schedbar" style="background:#fb923c"></div><div class="schedday">Saturday</div><span style="font-size:13px;color:var(--text)">Day 4 — Full Body Integration</span></div>
+      <div class="schedrow"><div class="schedbar" style="background:var(--border2)"></div><div class="schedday">Sunday</div><span style="font-size:13px;color:var(--text3)">REST — Full recovery</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ MOBILITY ═══ -->
+<div class="panel" id="panel-mobility">
+  <div class="alert" style="background:rgba(74,222,128,.05);border-color:rgba(74,222,128,.25)">
+    <p style="color:#86efac"><strong style="color:#4ade80">This is not optional warm-up.</strong> For your body right now the mobility work IS the therapy. Every session, no exceptions. Tap any movement for a full breakdown.</p>
+  </div>
+  <div class="sec">
+    <div class="sec-hdr"><div class="sec-bar" style="background:var(--green)"></div><div class="sec-ttl">Mobility Primer — Before Every Session (10 min)</div></div>
+    <div class="ctable" style="padding:2px 16px">
+      <div class="mobrow" data-ex="Cervical Circles + Neck Decompression" data-meta="60s  ·  Mat"><div><div class="mobname">Cervical Circles + Neck Decompression</div><div class="mobcue">Slow, pain-free range only. No crunching.</div></div><div><div class="mobtime">60s</div><div class="mobtool">Mat</div></div></div>
+      <div class="mobrow" data-ex="Thoracic Foam Roll" data-meta="90s  ·  Foam Roller"><div><div class="mobname">Thoracic Foam Roll</div><div class="mobcue">T-spine, mid-back. 3 segments, 5 breaths each.</div></div><div><div class="mobtime">90s</div><div class="mobtool">Foam Roller</div></div></div>
+      <div class="mobrow" data-ex="90/90 Hip Switch" data-meta="60s each side  ·  Mat"><div><div class="mobname">90/90 Hip Switch</div><div class="mobcue">Key psoas + hip capsule opener. Sit tall.</div></div><div><div class="mobtime">60s/side</div><div class="mobtool">Mat</div></div></div>
+      <div class="mobrow" data-ex="Sciatic Nerve Floss" data-meta="30s each side  ·  Mat"><div><div class="mobname">Sciatic Nerve Floss</div><div class="mobcue">Seated, extend leg + dorsiflex foot. Slow pumps only.</div></div><div><div class="mobtime">30s/side</div><div class="mobtool">Mat</div></div></div>
+      <div class="mobrow" data-ex="Dead Hang" data-meta="30–45s  ·  Pull-up Bar"><div><div class="mobname">Dead Hang</div><div class="mobcue">Decompresses shoulder + spine. Do NOT kip.</div></div><div><div class="mobtime">30–45s</div><div class="mobtool">Pull-up Bar</div></div></div>
+      <div class="mobrow" data-ex="World's Greatest Stretch" data-meta="3 reps each side  ·  Mat"><div><div class="mobname">World's Greatest Stretch</div><div class="mobcue">Hip flexor, thoracic rotation, hamstring in one flow.</div></div><div><div class="mobtime">3 reps/side</div><div class="mobtool">Mat</div></div></div>
+    </div>
+  </div>
+  <div class="sec">
+    <div class="sec-hdr"><div class="sec-bar" style="background:var(--pink)"></div><div class="sec-ttl">Recovery Protocol — After Every Session (5 min)</div></div>
+    <div class="ctable" style="padding:2px 16px">
+      <div class="mobrow" data-ex="Theragun Shoulder Capsule" data-meta="60s  ·  Theragun"><div><div class="mobname">Theragun Shoulder Capsule</div><div class="mobcue">Posterior capsule, infraspinatus. Avoid bony landmarks.</div></div><div><div class="mobtime">60s</div><div class="mobtool">Theragun</div></div></div>
+      <div class="mobrow" data-ex="Piriformis Foam Roll" data-meta="60s each side  ·  Foam Roller"><div><div class="mobname">Piriformis Foam Roll</div><div class="mobcue">Cross ankle over knee, find the knot, breathe into it.</div></div><div><div class="mobtime">60s/side</div><div class="mobtool">Foam Roller</div></div></div>
+      <div class="mobrow" data-ex="Supine Psoas Release" data-meta="60s each side  ·  Mat"><div><div class="mobname">Supine Psoas Release</div><div class="mobcue">Flat on back, pull knee gently. Feel the deep release.</div></div><div><div class="mobtime">60s/side</div><div class="mobtool">Mat</div></div></div>
+      <div class="mobrow" data-ex="Diaphragmatic Breathing" data-meta="10 breaths  ·  Mat"><div><div class="mobname">Diaphragmatic Breathing</div><div class="mobcue">Inhale 4s, hold 2s, exhale 6s. Activates parasympathetic.</div></div><div><div class="mobtime">10 breaths</div><div class="mobtool">Mat</div></div></div>
+    </div>
+  </div>
+  <div class="sec">
+    <div class="sec-hdr"><div class="sec-bar" style="background:var(--blue)"></div><div class="sec-ttl">Target Problem Areas</div></div>
+    <div class="acard"><div class="atitle">Psoas</div><div class="awhy">Chronic sitting shortens the psoas, pulling the lumbar spine forward and compressing L4/L5 — the main sciatic pain driver.</div><div class="atools">🔧 90/90 Hip Switch · TRX Split Squat · Supine Psoas Release</div></div>
+    <div class="acard"><div class="atitle">Sciatic Nerve</div><div class="awhy">Nerve mobilization keeps the sciatic nerve gliding freely through tissue. Strengthening the glutes and decompressing the lumbar spine reduces impingement.</div><div class="atools">🔧 Sciatic Nerve Floss · Glute Bridge · Sumo Deadlift</div></div>
+    <div class="acard"><div class="atitle">Neck &amp; Cervicals</div><div class="awhy">Upper trap dominance from sitting compresses cervical vertebrae. Scapular work and thoracic mobility directly relieves neck tension from below.</div><div class="atools">🔧 TRX Rows · Band Pull-Apart · Thoracic Foam Roll</div></div>
+    <div class="acard"><div class="atitle">Right Shoulder</div><div class="awhy">External rotation strength prevents re-injury. Posterior capsule tightness is the #1 cause of shoulder impingement.</div><div class="atools">🔧 TRX External Rotation · Theragun · Dead Hang</div></div>
+    <div class="acard"><div class="atitle">Hips</div><div class="awhy">Hip capsule stiffness from sedentary lifestyle loads the lumbar spine during every movement. Hip mobility directly reduces lower back and sciatic nerve stress.</div><div class="atools">🔧 90/90 · Goblet Squat · World's Greatest Stretch</div></div>
+  </div>
+</div>
+
+<!-- ═══ NUTRITION ═══ -->
+<div class="panel" id="panel-nutrition">
+  <div class="alert" style="background:rgba(251,146,60,.05);border-color:rgba(251,146,60,.25)">
+    <p style="color:#fdba74"><strong style="color:#fb923c">At 148 lbs and 6'0", food is the primary lever.</strong> You cannot build 25 lbs of lean mass without eating for it. A consistent caloric surplus every single day is what drives this transformation.</p>
+  </div>
+  <div class="sec">
+    <div class="sec-hdr"><div class="sec-bar" style="background:var(--orange)"></div><div class="sec-ttl">Daily Targets</div></div>
+    <div class="ncard"><div class="nlabel">DAILY CALORIE TARGET</div><div class="nval" style="color:var(--orange)">~2,800–3,000 kcal</div><div class="nnote">You need a meaningful surplus. At 148 lbs with stress-related muscle loss, your body needs fuel to rebuild.</div></div>
+    <div class="ncard"><div class="nlabel">PROTEIN</div><div class="nval" style="color:var(--orange)">150–160g / day</div><div class="nnote">~1g per target lb of bodyweight. Prioritize whole foods: eggs, chicken, beef, Greek yogurt, cottage cheese.</div></div>
+    <div class="ncard"><div class="nlabel">MEAL FREQUENCY</div><div class="nval" style="color:var(--orange)">4–5 meals / day</div><div class="nnote">Smaller, frequent, protein-anchored meals work better for re-feeding than large boluses.</div></div>
+    <div class="ncard"><div class="nlabel">KEY ADDITION</div><div class="nval" style="color:var(--orange)">Creatine 5g / day</div><div class="nnote">Most evidence-backed supplement for lean mass gain. Safe, cheap, effective. Also improves recovery.</div></div>
+    <div class="ncard"><div class="nlabel">HYDRATION</div><div class="nval" style="color:var(--orange)">3+ liters / day</div><div class="nnote">Dehydration worsens muscle cramps, sciatic pain, and disc health. Non-negotiable.</div></div>
+  </div>
+  <div class="sec">
+    <div class="sec-hdr"><div class="sec-bar" style="background:var(--green)"></div><div class="sec-ttl">Sample Day of Eating</div></div>
+    <div class="ctable">
+      <div class="mealrow"><div><div class="mtime">Meal 1</div><div class="mname">Breakfast</div></div><div class="mfood">4 eggs scrambled, 2 slices sourdough, Greek yogurt, banana</div><div class="mkcal">~700 kcal</div></div>
+      <div class="mealrow"><div><div class="mtime">Meal 2</div><div class="mname">Mid-Morning</div></div><div class="mfood">Protein shake + whole milk + peanut butter + oats blended</div><div class="mkcal">~550 kcal</div></div>
+      <div class="mealrow"><div><div class="mtime">Meal 3</div><div class="mname">Lunch</div></div><div class="mfood">200g chicken thighs, 1.5 cups white rice, avocado, olive oil</div><div class="mkcal">~750 kcal</div></div>
+      <div class="mealrow"><div><div class="mtime">Meal 4</div><div class="mname">Snack</div></div><div class="mfood">Cottage cheese + mixed nuts + apple</div><div class="mkcal">~400 kcal</div></div>
+      <div class="mealrow"><div><div class="mtime">Meal 5</div><div class="mname">Dinner</div></div><div class="mfood">200g salmon or ground beef, roasted potatoes, vegetables in butter</div><div class="mkcal">~700 kcal</div></div>
+      <div class="mtotal"><span style="font-size:13px;color:var(--text3)">Daily Total</span><span style="font-family:'DM Mono',monospace;font-size:14px;font-weight:700;color:var(--green)">~3,100 kcal · ~155g protein</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ GUIDELINES ═══ -->
+<div class="panel" id="panel-guidelines">
+  <div class="sec">
+    <div class="sec-hdr"><div class="sec-bar" style="background:var(--red)"></div><div class="sec-ttl">Red Flags — Stop &amp; Modify</div></div>
+    <div class="rflag"><div class="rficon">⚠</div><div class="rftext">Sharp or shooting pain down the leg during any exercise — stop and modify immediately</div></div>
+    <div class="rflag"><div class="rficon">⚠</div><div class="rftext">Right shoulder clicking or catching with overhead work — reduce range, reduce load</div></div>
+    <div class="rflag"><div class="rficon">⚠</div><div class="rftext">Numbness or tingling in hands during rows or pulls — check grip, decompress with a dead hang</div></div>
+    <div class="rflag"><div class="rficon">⚠</div><div class="rftext">Lower back spasm — skip that day's strength work, do mobility only</div></div>
+  </div>
+  <div class="sec">
+    <div class="sec-hdr"><div class="sec-bar" style="background:var(--blue)"></div><div class="sec-ttl">Progression Rules</div></div>
+    <div class="prow"><div class="pweek">Weeks 1–2</div><div class="pdetail">Learn the movements. Use lighter weight than you think you need. Perfect form is the only goal.</div></div>
+    <div class="prow"><div class="pweek">Weeks 3–4</div><div class="pdetail">Add 2.5–5 lbs where movements feel controlled and pain-free. No rushing.</div></div>
+    <div class="prow"><div class="pweek">Weeks 5–6</div><div class="pdetail">Increase volume (add 1 set to compound lifts). Assess mobility improvements. Prepare for Phase 2.</div></div>
+    <div class="prow"><div class="pweek">Phase 2 Preview</div><div class="pdetail">Barbell work, heavier loading, more complex patterns — only when mobility is unlocked.</div></div>
+  </div>
+  <div class="sec">
+    <div class="sec-hdr"><div class="sec-bar" style="background:var(--text4)"></div><div class="sec-ttl">Disclaimer</div></div>
+    <div style="background:var(--bg2);border:1px solid var(--border2);border-radius:10px;padding:18px"><p style="font-size:13px;color:var(--text3);line-height:1.8">This plan is a general training framework and does not replace professional medical advice. Before beginning, strongly consider getting a proper evaluation of the sciatic and psoas pain from a licensed physical therapist. Any sharp, shooting, or radiating pain should be treated as a signal to stop, not push through.</p></div>
+  </div>
+</div>
+
+<!-- ═══ MODAL ═══ -->
+<div class="overlay" id="overlay">
+  <div class="modal" id="modal">
+    <div class="mhdr">
+      <div>
+        <div class="mtitle" id="m-title">Exercise</div>
+        <div class="mmeta" id="m-meta"></div>
+      </div>
+      <button class="mclose" id="m-close">&#x2715;</button>
+    </div>
+    <a class="mytbtn" id="m-yt" href="#" target="_blank" rel="noopener noreferrer">&#9654;&nbsp; Watch on YouTube</a>
+    <div class="mmuscles">
+      <div class="msub">MUSCLES WORKED</div>
+      <div class="mchips" id="m-chips"></div>
+    </div>
+    <div class="mhow">
+      <div class="msub">HOW TO PERFORM</div>
+      <p id="m-how"></p>
+    </div>
+    <div class="maitable">
+      <div class="msub">&#10022; PERSONALIZED COACHING TIP</div>
+      <p class="aitext" id="m-tip"></p>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  // ── DATA ──
+  var muscles = {
+    "Goblet Squat":["Quads","Glutes","Hip Flexors","Core"],
+    "Romanian Deadlift":["Hamstrings","Glutes","Erectors","Lats"],
+    "TRX Split Squat":["Quads","Glutes","Psoas","Hip Stabilizers"],
+    "Glute Bridge":["Glutes","Hamstrings","Core"],
+    "Lateral Band Walk":["Glute Med","Hip Abductors","TFL"],
+    "Incline Dumbbell Press":["Upper Chest","Anterior Delt","Triceps"],
+    "Seated DB Overhead Press":["Deltoids","Triceps","Upper Traps"],
+    "TRX Push-Up":["Chest","Triceps","Rotator Cuff","Serratus"],
+    "DB Lateral Raise":["Medial Delt","Supraspinatus"],
+    "Band Pull-Apart":["Posterior Delt","Rhomboids","Mid Trap"],
+    "TRX Row":["Lats","Mid Trap","Rhomboids","Biceps"],
+    "Assisted Pull-Up":["Lats","Biceps","Rhomboids","Core"],
+    "DB Single-Arm Row":["Lats","Mid Trap","Rear Delt","Biceps"],
+    "TRX External Rotation":["Infraspinatus","Teres Minor","Posterior Delt"],
+    "Dead Bug":["Transverse Abs","Erectors","Hip Flexors"],
+    "Farmer's Carry":["Traps","Core","Grip","Glutes","Erectors"],
+    "Sumo Dumbbell Deadlift":["Glutes","Inner Thigh","Hamstrings","Erectors"],
+    "TRX Chest Press to Row":["Chest","Lats","Biceps","Triceps"],
+    "Step-Up with DB Hold":["Quads","Glutes","Hip Stabilizers"],
+    "Forearm Plank":["Core","Transverse Abs","Glutes","Serratus"],
+    "Cervical Circles + Neck Decompression":["Cervical Extensors","SCM","Scalenes"],
+    "Thoracic Foam Roll":["T-Spine","Rhomboids","Erectors"],
+    "90/90 Hip Switch":["Psoas","Hip Capsule","Piriformis","Glute Med"],
+    "Sciatic Nerve Floss":["Sciatic Nerve","Hamstrings","Lumbar Nerve Roots"],
+    "Dead Hang":["Lats","Shoulder Capsule","Spinal Discs","Grip"],
+    "World's Greatest Stretch":["Hip Flexors","Thoracic Rotators","Hamstrings","Groin"],
+    "Theragun Shoulder Capsule":["Infraspinatus","Posterior Capsule","Teres Minor"],
+    "Piriformis Foam Roll":["Piriformis","Glutes","External Rotators"],
+    "Supine Psoas Release":["Psoas Major","Iliacus","Hip Flexors"],
+    "Diaphragmatic Breathing":["Diaphragm","Psoas (indirectly)","Parasympathetic NS"]
+  };
+
+  var howTo = {
+    "Goblet Squat":"Hold a dumbbell vertically at your chest. Feet shoulder-width, toes slightly out. Squat keeping chest tall and elbows inside knees at the bottom. Drive through heels to stand. If hips are too tight, elevate your heels slightly on a plate or folded mat.",
+    "Romanian Deadlift":"Hold dumbbells in front of thighs. With soft knees, hinge at the hips pushing them backward, lowering weights along your legs until you feel a hamstring stretch. Keep back flat. Drive hips forward to return to standing. Stop lowering the moment your lower back begins to round.",
+    "TRX Split Squat":"Hold TRX handles for balance. Step one foot forward into a lunge. Lower your back knee toward the floor keeping the front shin vertical. The TRX lets you control depth safely while building single-leg strength. Key for psoas lengthening on the trailing leg.",
+    "Glute Bridge":"Lie on your back, knees bent, feet flat hip-width apart. Drive through heels and squeeze glutes to lift hips until your body forms a straight line from shoulders to knees. Hold 2 seconds at the top. Lower with control. Completely safe for sciatic nerve — no spinal compression.",
+    "Lateral Band Walk":"Loop TRX band around both ankles. Stand in a quarter-squat. Step sideways maintaining band tension, keeping toes forward. Works hip abductors and glute med — critical for reducing sciatic compensation patterns and improving hip stability.",
+    "Incline Dumbbell Press":"Set bench to 30–45 degrees. Lie back holding dumbbells at chest, elbows at 45 degrees from torso. Press up and slightly together, then lower with control. The incline angle is significantly safer for your right shoulder than flat pressing.",
+    "Seated DB Overhead Press":"Sit with back supported. Hold dumbbells in a neutral grip (palms facing each other). Press to ear level only — not higher. This neutral grip and limited range protects your right shoulder while still building strong deltoids.",
+    "TRX Push-Up":"Feet in TRX straps, hands on floor in push-up position. Perform a push-up. The instability forces your rotator cuff and stabilizers to work harder than a standard push-up. At the top, actively push the floor away to fully spread your shoulder blades.",
+    "DB Lateral Raise":"Stand holding light dumbbells at your sides, thumb facing up. Raise arms to shoulder height only — never higher. Slow and controlled the entire time. Isolates the medial deltoid without impingement risk.",
+    "Band Pull-Apart":"Hold band at chest height, arms extended. Pull apart by squeezing shoulder blades together, hands moving out to your sides. Critical for posterior delt and rhomboid strength — directly counteracts the forward posture driving your neck pain.",
+    "TRX Row":"Lean back holding TRX handles, body in a straight line. Pull chest to hands, driving elbows back and squeezing shoulder blades. Don't shrug. More horizontal equals harder. Directly relieves neck tension by balancing your overactive upper traps.",
+    "Assisted Pull-Up":"Use TRX or a band for assistance. Grip bar, hang fully, then pull chin above bar. Lower with full control. Return to dead hang between reps to decompress the spine. Lats are your primary spinal stabilizers — this movement changes everything for your back.",
+    "DB Single-Arm Row":"One hand and knee on bench. Hold dumbbell in free hand. Drive elbow straight back — not flared out — until it passes your torso. Lower controlled. Targets lats and mid-trap in a position that doesn't stress the right shoulder.",
+    "TRX External Rotation":"Face TRX anchor. Elbows bent at 90 degrees, fixed at sides. Rotate forearms upward and outward. Directly strengthens the infraspinatus and teres minor — the external rotators critical for your right shoulder's long-term health.",
+    "Dead Bug":"On back, arms to ceiling, knees at 90 degrees in the air. Slowly lower one arm overhead while extending the opposite leg — keep lower back pressed to floor. Return and switch. Trains deep core stability without any lumbar compression. Move extremely slowly.",
+    "Farmer's Carry":"Pick up heavy dumbbells. Stand tall — shoulders packed, chin tucked, core tight. Walk 30 seconds maintaining perfect posture. One of the best mass-building exercises available that also corrects posture at the same time.",
+    "Sumo Dumbbell Deadlift":"Wide stance, toes 45 degrees out. Hold dumbbells between legs. Hinge and bend knees keeping chest up, then drive through floor to stand. The wide stance significantly reduces sciatic nerve pressure compared to conventional stance.",
+    "TRX Chest Press to Row":"Face away from anchor for the press: lean forward, press hands out. Turn and face anchor for the row: lean back and pull. Do them consecutively. Full upper-body push-pull stimulus in one efficient superset.",
+    "Step-Up with DB Hold":"Stand facing bench. Step one foot up, drive through that heel to rise fully. Step down one foot at a time. Hold dumbbells at sides. Single-leg glute and quad work with zero axial spinal loading.",
+    "Forearm Plank":"Forearms on floor, elbows under shoulders. Lift into a straight line — actively tuck your pelvis to protect the lumbar spine. Don't let hips sag or rise. Builds deep core stability without compressing the spine.",
+    "Cervical Circles + Neck Decompression":"Slowly roll chin to chest, then arc ear toward shoulder on each side. Keep movements slow and pain-free — no crunching. Follow with gentle traction by interlacing hands behind the head and letting gravity create a small cervical decompression.",
+    "Thoracic Foam Roll":"Roller perpendicular to spine at mid-back. Support head with hands behind neck. Gently extend over the roller, holding 5 slow breaths at each segment. Move roller up 2 inches and repeat for 3 segments. Releases thoracic stiffness driving your neck and lower back pain.",
+    "90/90 Hip Switch":"Sit with both knees at 90 degrees — one forward, one to the side. Sit tall. Slowly rotate hips to switch leg position. One of the most powerful hip capsule and psoas openers you can do. The psoas attaches directly to your lumbar spine — releasing it changes your pain levels.",
+    "Sciatic Nerve Floss":"Sit tall on chair or floor edge. Extend one leg straight while flexing the foot toward you. Hold 2 seconds, then relax. Slow pumping motion. Glides the sciatic nerve through its tissue pathway, breaking adhesions and reducing nerve sensitivity causing your pain.",
+    "Dead Hang":"Grip pull-up bar with both hands. Let body fully hang — relax your shoulders, then pack them down. Breathe slowly. Decompresses every spinal disc simultaneously and opens the shoulder joint capsule. Incredibly therapeutic for your whole spine.",
+    "World's Greatest Stretch":"From standing, lunge forward and place same-side hand inside your front foot on the floor. Rotate opposite arm up toward ceiling. Hold 2 seconds. Bring it down and sweep under the body. One movement hitting hip flexor, thoracic rotation, and hamstring together.",
+    "Theragun Shoulder Capsule":"Apply Theragun to the posterior shoulder — the meaty area behind the joint (infraspinatus, teres minor). Avoid the shoulder blade bone and the joint itself. Medium pressure, slow circular movements. 60 seconds dramatically reduces posterior capsule tightness.",
+    "Piriformis Foam Roll":"Sit on foam roller, cross one ankle over the opposite knee in figure-4. Shift weight onto that glute and roll slowly until you find a tender spot. Hold there breathing deeply until you feel a release. The piriformis wraps directly around the sciatic nerve when tight.",
+    "Supine Psoas Release":"Lie flat on back. Draw one knee to chest and hug it gently. Keep the opposite leg completely flat on the floor. Feel a deep stretch in the front of the hip on the straight-leg side. This directly releases the psoas without any active loading.",
+    "Diaphragmatic Breathing":"Lie on back, knees bent. One hand on chest, one on belly. Inhale 4 counts — only belly hand rises. Hold 2 counts. Exhale 6 counts. Activates the parasympathetic nervous system, lowers cortisol, and resets the diaphragm which directly reduces psoas tension."
+  };
+
+  var tips = {
+    "Goblet Squat":"Your psoas and hip capsules are the limiting factor — elevate heels on a plate or folded mat to unlock more depth immediately. Focus on feeling your glutes squeeze hard at the top of every rep. If your lower back rounds at the bottom, that is your end range today — build depth over weeks, not days.",
+    "Romanian Deadlift":"With sciatic involvement, stop lowering the moment you feel your lower back round — that is your end range today, not the floor. As your hamstrings lengthen over weeks, your range will grow. Drive your hips forward aggressively at the top to fully contract the glutes on every rep.",
+    "TRX Split Squat":"The TRX handles are your safety net — use them fully. Your tight psoas will make the back hip feel restricted; that restriction is exactly what you are training to reduce. Do not force depth. Let the trailing hip drop at its own pace and breathe into the stretch at the bottom position.",
+    "Glute Bridge":"This is one of the safest and most therapeutic exercises you can do with sciatic pain. Focus on squeezing the glutes as hard as possible at the top and holding the full 2 seconds. Strong glutes directly reduce sciatic nerve compression. Drive through heels, not toes.",
+    "Lateral Band Walk":"Keep a slight bend in both knees the entire time. For sciatic involvement, focus on feeling the side of the hip — the glute medius — working, not the lower back. If you feel any nerve sensation, reduce the band tension immediately and continue with lighter resistance.",
+    "Incline Dumbbell Press":"With your right shoulder history, keep elbows at 45 degrees from your torso — not flared wide. At the bottom, stop just before you feel any shoulder pinch. Start lighter than you think you need to. The incline angle is doing the protection work, but you still control the range.",
+    "Seated DB Overhead Press":"Neutral grip (palms facing each other) is non-negotiable for your shoulder. Stop at ear level — not overhead. If you feel any clicking or pinching in the right shoulder, reduce the weight and the range simultaneously. Pack your shoulder and brace before every single rep.",
+    "TRX Push-Up":"At the top of each rep, actively push the floor away to fully spread your shoulder blades — this serratus anterior activation is critical for long-term shoulder health. The instability will challenge your rotator cuff; this is exactly the adaptation you need. Start with a higher angle (less horizontal).",
+    "DB Lateral Raise":"Thumb-up grip and stopping at exactly shoulder height is essential for your shoulder. Go lighter than feels necessary — even 5 lbs. This is pure isolation work and the shoulder does not need heavy load to respond. The slow eccentric (lowering) phase builds more than the lift itself.",
+    "Band Pull-Apart":"This is one of the most important exercises in your entire program for the right shoulder. Focus on feeling the muscles between and below your shoulder blades working. Keep arms straight and pull until hands reach your sides. Slow and intentional — never rush the reps.",
+    "TRX Row":"With your stiff neck, the key cue is to pull shoulder blades DOWN and back — not up. Shrugging during rows overloads the upper traps and makes your neck worse. Think shoulders away from ears throughout the entire movement. Increase the angle gradually over weeks as you build strength.",
+    "Assisted Pull-Up":"The dead hang at the bottom of each rep is therapeutic spinal decompression — not just a rest. Take a breath there and let the spine lengthen. With your back issues, this decompression between reps is as valuable as the pull itself. Do not rush to add resistance; build the movement quality first.",
+    "DB Single-Arm Row":"For your right shoulder, keep the working elbow path going straight back — not flared. The right shoulder is safe in this movement as long as you do not overload it. Focus on feeling the lat (large muscle under the armpit) doing the work, not the bicep pulling.",
+    "TRX External Rotation":"This is the most critical exercise for your right shoulder's long-term health. Keep elbows glued to your sides and move only the forearms. Light tension, perfect form, full range — never sacrifice any of these three. Progress very slowly on load. Consistency over months is what heals this.",
+    "Dead Bug":"Move so slowly you could stop at any point and hold it. The moment your lower back lifts off the floor, you have lost the position — reset from there. With psoas tightness, you will feel significant tension in the hip flexor of the extending leg. That tension means it is working.",
+    "Farmer's Carry":"This is one of the highest-value exercises in your program for weight gain and posture combined. With sciatic involvement, ensure you are not hiking one hip higher than the other as you walk — walk tall and even. Breathing steadily throughout helps maintain core stability without breath-holding.",
+    "Sumo Dumbbell Deadlift":"The wide stance is specifically chosen for your sciatic situation. Feel the inner thighs and glutes doing the work, not the lower back. If you feel any sciatic nerve sensation during the lift, try widening your stance slightly. Brace your core hard before every single rep.",
+    "TRX Chest Press to Row":"The transition between press and row is where people rush — do not. Reset your posture at the transition point. For the right shoulder, same rules: press with elbows at 45 degrees, row with shoulder packed down. The efficiency of this superset is what makes it ideal for your 30–45 minute sessions.",
+    "Step-Up with DB Hold":"Drive through the heel of the elevated foot, not the toes — this activates the glute rather than the quad. With sciatic involvement, this single-leg pattern helps identify and correct hip asymmetries you may have developed as compensation patterns. If one side feels significantly harder, prioritize that side.",
+    "Forearm Plank":"The posterior pelvic tilt (tucking your tailbone under) is what protects your lumbar spine here. Without it, planks can compress L4/L5 and aggravate sciatic pain. Squeeze glutes and tuck pelvis before you even lift up. If 20 seconds is your max today, that is your max — build honestly from there.",
+    "Cervical Circles + Neck Decompression":"With your cervical stiffness, pain-free range only is the absolute rule — never push into discomfort. The decompression at the end should feel like a gentle relief of pressure. If anything causes radiating pain or tingling into the arms, stop and see a physical therapist before continuing.",
+    "Thoracic Foam Roll":"The thoracic spine is the root cause of much of your neck pain and lower back tension. Spend more time here than feels necessary — 5 full breaths per segment, 3 segments. The breathwork while on the roller amplifies the opening effect significantly. This is therapy disguised as warm-up.",
+    "90/90 Hip Switch":"Sit as tall as possible through your spine — a collapsed posture defeats the purpose entirely. If one side is dramatically tighter (likely the side of your sciatic pain), spend extra time there before switching back. This is your single most important psoas exercise and should be done daily, not just on training days.",
+    "Sciatic Nerve Floss":"The pumping motion needs to be slow and gentle — this is a mobilization, not a stretch. If you feel sharp electrical pain, reduce the range immediately. Mild nerve sensitivity is expected and normal; sharp shooting pain is the signal to stop. Do this every single day, not just on training days.",
+    "Dead Hang":"Let your body go completely heavy — surrender to gravity fully. For your right shoulder, focus on it feeling the same as the left. If the right feels pinched or compressed, try widening your grip slightly. Build from 15 seconds if needed and add time week by week as the shoulder adapts.",
+    "World's Greatest Stretch":"With your tight hips and limited flexibility, this movement may feel very restricted at first — that is completely expected. The rotation component specifically targets your stiff thoracic spine. Over 6 weeks of doing this daily, the transformation in your movement quality will be dramatic and noticeable.",
+    "Theragun Shoulder Capsule":"Target the posterior shoulder — the meaty area behind the joint, not on top of it. Use a medium attachment and slow, deliberate passes. 60 seconds here before training significantly reduces the capsular restriction contributing to your impingement. This one habit alone accelerates shoulder recovery.",
+    "Piriformis Foam Roll":"The figure-4 position is essential — sitting without crossing the ankle does not target the right muscle. Find the most tender spot and stay there, breathing deeply, until you feel a release (usually 20–30 seconds). This is direct therapy for your sciatic pain and should be done every day.",
+    "Supine Psoas Release":"The opposite leg must stay completely flat on the floor for this to work. The stretch sensation should be felt deep in the front of the hip and lower abdomen, not in the groin. Hold the full 60 seconds — the first 30 is the warmup, the second 30 is the actual therapeutic release.",
+    "Diaphragmatic Breathing":"This is more powerful than it looks for your specific situation. Elevated cortisol from your stress-related weight loss keeps your psoas in chronic tension — diaphragmatic breathing is one of the few tools that directly counteracts this. Make this the absolute last thing you do every session without exception."
+  };
+
+  var youtube = {
+    "Goblet Squat":"goblet squat dumbbell form tutorial",
+    "Romanian Deadlift":"romanian deadlift dumbbell proper form",
+    "TRX Split Squat":"TRX split squat lunge tutorial",
+    "Glute Bridge":"glute bridge exercise form tutorial",
+    "Lateral Band Walk":"lateral band walk hip exercise tutorial",
+    "Incline Dumbbell Press":"incline dumbbell press form tutorial",
+    "Seated DB Overhead Press":"seated dumbbell overhead press neutral grip tutorial",
+    "TRX Push-Up":"TRX push up suspension trainer form",
+    "DB Lateral Raise":"dumbbell lateral raise proper form",
+    "Band Pull-Apart":"band pull apart shoulder exercise tutorial",
+    "TRX Row":"TRX row suspension trainer form tutorial",
+    "Assisted Pull-Up":"assisted pull up band tutorial",
+    "DB Single-Arm Row":"single arm dumbbell row proper form",
+    "TRX External Rotation":"TRX external rotation rotator cuff tutorial",
+    "Dead Bug":"dead bug core exercise tutorial",
+    "Farmer's Carry":"farmers carry dumbbell exercise tutorial",
+    "Sumo Dumbbell Deadlift":"sumo dumbbell deadlift form tutorial",
+    "TRX Chest Press to Row":"TRX chest press row superset tutorial",
+    "Step-Up with DB Hold":"dumbbell step up exercise tutorial",
+    "Forearm Plank":"forearm plank proper form tutorial",
+    "Cervical Circles + Neck Decompression":"neck decompression cervical mobility exercises",
+    "Thoracic Foam Roll":"thoracic spine foam rolling tutorial",
+    "90/90 Hip Switch":"90 90 hip stretch mobility tutorial",
+    "Sciatic Nerve Floss":"sciatic nerve flossing mobilization tutorial",
+    "Dead Hang":"dead hang passive hang spinal decompression",
+    "World's Greatest Stretch":"worlds greatest stretch tutorial",
+    "Theragun Shoulder Capsule":"theragun posterior shoulder massage technique",
+    "Piriformis Foam Roll":"piriformis foam rolling sciatic pain relief",
+    "Supine Psoas Release":"supine psoas release stretch tutorial",
+    "Diaphragmatic Breathing":"diaphragmatic belly breathing technique tutorial"
+  };
+
+  // ── TABS ──
+  var tabs = document.querySelectorAll('.tab');
+  var panels = document.querySelectorAll('.panel');
+  tabs.forEach(function(tab) {
+    tab.addEventListener('click', function() {
+      var id = this.getAttribute('data-tab');
+      tabs.forEach(function(t){ t.classList.remove('on'); });
+      panels.forEach(function(p){ p.classList.remove('on'); });
+      this.classList.add('on');
+      document.getElementById('panel-' + id).classList.add('on');
+      window.scrollTo(0, 0);
+    });
+  });
+
+  // ── DAY BUTTONS ──
+  var dayBtns = document.querySelectorAll('.daybtn');
+  var dayCards = document.querySelectorAll('.daycard');
+  dayBtns.forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      var idx = this.getAttribute('data-day');
+      dayBtns.forEach(function(b){ b.classList.remove('on'); });
+      dayCards.forEach(function(c){ c.classList.remove('on'); });
+      this.classList.add('on');
+      document.querySelector('.daycard[data-daycard="' + idx + '"]').classList.add('on');
+    });
+  });
+
+  // ── MODAL ──
+  var overlay = document.getElementById('overlay');
+  var mClose = document.getElementById('m-close');
+
+  function openModal(name, meta) {
+    document.getElementById('m-title').textContent = name;
+    document.getElementById('m-meta').textContent = meta || '';
+
+    var ytQ = youtube[name] || (name + ' exercise tutorial');
+    document.getElementById('m-yt').href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(ytQ);
+
+    var chipsEl = document.getElementById('m-chips');
+    chipsEl.innerHTML = '';
+    var m = muscles[name] || [];
+    m.forEach(function(mu) {
+      var span = document.createElement('span');
+      span.className = 'mchip';
+      span.textContent = mu;
+      chipsEl.appendChild(span);
+    });
+
+    document.getElementById('m-how').textContent = howTo[name] || '';
+    document.getElementById('m-tip').textContent = tips[name] || 'Focus on controlled, pain-free movement. Stop immediately if you feel sharp or shooting pain.';
+
+    overlay.classList.add('on');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeModal() {
+    overlay.classList.remove('on');
+    document.body.style.overflow = '';
+  }
+
+  mClose.addEventListener('click', closeModal);
+
+  overlay.addEventListener('click', function(e) {
+    if (e.target === overlay) closeModal();
+  });
+
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') closeModal();
+  });
+
+  // ── EXERCISE ROWS ──
+  document.querySelectorAll('.exrow').forEach(function(row) {
+    row.addEventListener('click', function() {
+      openModal(
+        this.getAttribute('data-ex'),
+        this.getAttribute('data-meta')
+      );
+    });
+  });
+
+  // ── MOBILITY ROWS ──
+  document.querySelectorAll('.mobrow').forEach(function(row) {
+    row.addEventListener('click', function() {
+      openModal(
+        this.getAttribute('data-ex'),
+        this.getAttribute('data-meta')
+      );
+    });
+  });
+
+})();
+</script>
+</body>
+</html>
